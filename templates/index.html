@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<style>
+
+body{
+background:#111;
+color:white;
+font-family:sans-serif;
+}
+
+.container{
+padding:20px;
+border:1px solid #444;
+margin:10px;
+cursor:pointer;
+}
+
+.container:hover{
+background:#222;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h2>Running Containers</h2>
+
+{% for c in containers %}
+
+<div class="container"
+onclick="window.location='/files/{{c}}'">
+
+📦 {{c}}
+
+</div>
+
+{% endfor %}
+
+</body>
+</html>

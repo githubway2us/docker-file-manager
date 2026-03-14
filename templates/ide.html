@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud IDE Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor/min/vs/loader.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-dark: #1e1e1e;
+            --sidebar-bg: #252526;
+            --activity-bar-bg: #333333;
+            --border-color: #3c3c3c;
+            --text-main: #cccccc;
+            --accent: #007acc;
+            --hover-bg: #2a2d2e;
+        }
+
+        body {
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            background: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        /* Sidebar Containers */
+        #sidebar {
+            width: 300px;
+            display: flex;
+            flex-direction: column;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--border-color);
+        }
+
+        .section-header {
+            padding: 10px 15px;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            background: rgba(255,255,255,0.05);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        #container-list {
+            height: 30%;
+            overflow-y: auto;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        #file-tree {
+            flex: 1;
+            overflow-y: auto;
+            padding-top: 5px;
+        }
+
+        /* Items Style */
+        .item {
+            padding: 6px 15px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+
+        .item:hover { background: var(--hover-bg); }
+        .item.active { background: #37373d; color: #fff; box-shadow: inset 2px 0 0 var(--accent); }
+        
+        .icon-dir { color: #dcb67a; }
+        .icon-file { color: #4fc3f7; }
+
+        /* Main Content */
+        #main-view {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #topbar {
+            height: 40px;
+            background: var(--sidebar-bg);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .breadcrumb { font-size: 12px; color: #888; }
+        .breadcrumb span { color: #eee; font-weight: 500; }
+
+        .actions { display: flex; gap: 8px; }
+        
+        button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 5px 12px;
+            border-radius: 2px;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        button:hover { background: #118ad4; }
+        button:disabled { background: #444; cursor: not-allowed; }
+
+        #editor-container {
+            flex: 1;
+            position: relative;
+        }
+
+        /* Scrollbar Customization */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: #444; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <div class="section-header">Containers <i class="fas fa-box-open"></i></div>
+        <div id="container-list">
+            {% for c in containers %}
+            <div class="item" onclick="selectContainer(this, '{{c}}')">
+                <i class="fas fa-cube icon-file"></i> {{c}}
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="section-header">Explorer <i class="fas fa-copy"></i></div>
+        <div id="file-tree">
+            <div style="padding: 20px; color: #666; font-size: 12px;">Select a container to view files...</div>
+        </div>
+    </div>
+
+    <div id="main-view">
+        <div id="topbar">
+            <div class="breadcrumb">Path: <span id="current-path">None</span></div>
+            <div class="actions">
+                <button id="save-btn" onclick="saveFile()" disabled>
+                    <i class="fas fa-save"></i> Save
+                </button>
+            </div>
+        </div>
+        <div id="editor-container"></div>
+    </div>
+
+    <script>
+        let selectedContainer = "";
+        let currentFilePath = "";
+        let monacoEditor = null;
+
+        // Initialize Monaco
+        require.config({ paths: { 'vs': 'https://cdn.jsdelivr.net/npm/monaco-editor/min/vs' }});
+        require(['vs/editor/editor.main'], function () {
+            monacoEditor = monaco.editor.create(document.getElementById('editor-container'), {
+                value: "",
+                language: "javascript",
+                theme: "vs-dark",
+                automaticLayout: true,
+                fontSize: 14,
+                fontFamily: "'Fira Code', 'Consolas', monospace",
+                minimap: { enabled: true },
+                padding: { top: 10 }
+            });
+        });
+
+        async function selectContainer(el, name) {
+            // UI Toggle
+            document.querySelectorAll('#container-list .item').forEach(i => i.classList.remove('active'));
+            el.classList.add('active');
+            
+            selectedContainer = name;
+            document.getElementById("file-tree").innerHTML = '<div class="item">Loading...</div>';
+            await loadTree("/", document.getElementById("file-tree"), 0);
+        }
+
+        async function loadTree(path, targetElement, level) {
+            try {
+                const response = await fetch(`/tree?c=${selectedContainer}&p=${path}`);
+                const data = await response.json();
+                
+                // Clear initial loading or previous content if it's the root
+                if(level === 0) targetElement.innerHTML = "";
+
+                data.forEach(item => {
+                    const row = document.createElement("div");
+                    row.className = "item";
+                    row.style.paddingLeft = `${(level * 15) + 15}px`;
+                    
+                    const icon = item.type === "dir" ? "fa-folder icon-dir" : "fa-file-code icon-file";
+                    row.innerHTML = `<i class="fas ${icon}"></i> ${item.name}`;
+
+                    row.onclick = async (e) => {
+                        e.stopPropagation();
+                        // Highlight selected file
+                        document.querySelectorAll('#file-tree .item').forEach(i => i.classList.remove('active'));
+                        row.classList.add('active');
+
+                        if (item.type === "dir") {
+                            // Simple toggle logic: if next element exists and is a sub-level, remove it (close)
+                            const next = row.nextElementSibling;
+                            if (next && next.dataset.level > level) {
+                                while (row.nextElementSibling && row.nextElementSibling.dataset.level > level) {
+                                    row.nextElementSibling.remove();
+                                }
+                            } else {
+                                await loadTree(item.path, row, level + 1);
+                            }
+                        } else {
+                            openFile(item.path);
+                        }
+                    };
+                    row.dataset.level = level;
+                    
+                    // Insert after the clicked directory or append to end
+                    if(level === 0) targetElement.appendChild(row);
+                    else targetElement.after(row); 
+                });
+            } catch (err) {
+                console.error("Failed to load tree:", err);
+            }
+        }
+
+        async function openFile(path) {
+            currentFilePath = path;
+            document.getElementById("current-path").innerText = path;
+            document.getElementById("save-btn").disabled = false;
+
+            try {
+                const response = await fetch(`/read?c=${selectedContainer}&p=${path}`);
+                const content = await response.text();
+                
+                // Set language based on extension
+                const ext = path.split('.').pop();
+                let lang = "javascript";
+                if(ext === "py") lang = "python";
+                else if(ext === "html") lang = "html";
+                else if(ext === "css") lang = "css";
+                else if(ext === "json") lang = "json";
+
+                monaco.editor.setModelLanguage(monacoEditor.getModel(), lang);
+                monacoEditor.setValue(content);
+            } catch (err) {
+                alert("Error reading file: " + err);
+            }
+        }
+
+        async function saveFile() {
+            if (!currentFilePath) return;
+
+            const btn = document.getElementById("save-btn");
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            btn.disabled = true;
+
+            try {
+                const response = await fetch("/save", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        container: selectedContainer,
+                        path: currentFilePath,
+                        content: monacoEditor.getValue()
+                    })
+                });
+
+                if (response.ok) {
+                    console.log("Saved successfully");
+                }
+            } catch (err) {
+                alert("Save failed!");
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        // Keyboard Shortcuts
+        document.addEventListener("keydown", e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+                e.preventDefault();
+                saveFile();
+            }
+        });
+    </script>
+</body>
+</html>
