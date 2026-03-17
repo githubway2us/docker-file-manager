@@ -1,218 +1,449 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="th">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cloud IDE Pro</title>
-    <script src="https://cdn.jsdelivr.net/npm/monaco-editor/min/vs/loader.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <title>Cloud IDE Pro • พัฒนาแบบเทพ</title>
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/vs/loader.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-dark: #1e1e1e;
-            --sidebar-bg: #252526;
-            --activity-bar-bg: #333333;
-            --border-color: #3c3c3c;
-            --text-main: #cccccc;
-            --accent: #007acc;
-            --hover-bg: #2a2d2e;
+            --bg: #0f0f11;
+            --sidebar: #161618;
+            --activity: #0d0d0f;
+            --editor-bg: #111113;
+            --border: #2a2a2f;
+            --text: #c9d1d9;
+            --text-dim: #8b949e;
+            --accent: #58a6ff;
+            --accent-dark: #388bfd;
+            --tab-active: #1f1f23;
+            --tab-inactive: #161618;
+            --status: #18181b;
+            --scroll: #2a2a2f;
+            --scroll-hover: #3a3a42;
+            --danger: #da3633;
+            --success: #238636;
         }
 
+        * { box-sizing: border-box; }
         body {
             margin: 0;
-            display: flex;
             height: 100vh;
-            background: var(--bg-dark);
-            color: var(--text-main);
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
             overflow: hidden;
+            display: flex;
         }
 
-        /* Sidebar Containers */
-        #sidebar {
-            width: 300px;
+        /* Activity Bar */
+        #activity-bar {
+            width: 48px;
+            background: var(--activity);
+            border-right: 1px solid var(--border);
             display: flex;
             flex-direction: column;
-            background: var(--sidebar-bg);
-            border-right: 1px solid var(--border-color);
+            align-items: center;
+            padding-top: 8px;
+            gap: 4px;
+        }
+        .activity-icon {
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-dim);
+            font-size: 20px;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.13s;
+        }
+        .activity-icon:hover, .activity-icon.active {
+            background: rgba(88,166,255,0.16);
+            color: var(--accent);
+        }
+        .activity-icon.active { border-left: 2px solid var(--accent); }
+
+        /* Sidebar */
+        #sidebar {
+            width: 280px;
+            background: var(--sidebar);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: width 0.2s;
+            position: relative;
         }
 
         .section-header {
-            padding: 10px 15px;
+            padding: 10px 14px;
             font-size: 11px;
-            font-weight: bold;
+            font-weight: 600;
+            color: #6e7681;
             text-transform: uppercase;
-            letter-spacing: 1px;
-            background: rgba(255,255,255,0.05);
+            letter-spacing: 0.5px;
+            background: rgba(255,255,255,0.02);
             display: flex;
+            align-items: center;
             justify-content: space-between;
         }
 
-        #container-list {
-            height: 30%;
+        #container-list, #file-tree {
             overflow-y: auto;
-            border-bottom: 1px solid var(--border-color);
+            flex: 1 1 auto;
+            scrollbar-width: thin;
         }
+        #container-list { flex: 0 0 auto; max-height: 30%; border-bottom: 1px solid var(--border); }
 
-        #file-tree {
-            flex: 1;
-            overflow-y: auto;
-            padding-top: 5px;
-        }
-
-        /* Items Style */
         .item {
-            padding: 6px 15px;
+            padding: 5px 14px 5px 28px;
             cursor: pointer;
             display: flex;
             align-items: center;
             gap: 8px;
             font-size: 13px;
-            transition: background 0.2s;
-            white-space: nowrap;
+            color: var(--text-dim);
+            transition: all 0.13s;
+            user-select: none;
+            position: relative;
+            overflow: hidden;
         }
+        .item:hover { background: #1e1e22; color: #e6edf3; }
+        .item.active { background: #1f1f23; color: #ffffff; border-left: 2px solid var(--accent); }
 
-        .item:hover { background: var(--hover-bg); }
-        .item.active { background: #37373d; color: #fff; box-shadow: inset 2px 0 0 var(--accent); }
-        
-        .icon-dir { color: #dcb67a; }
-        .icon-file { color: #4fc3f7; }
+        .icon-folder { color: #e2c08d; }
+        .icon-file  { color: #6ca0e6; }
 
-        /* Main Content */
-        #main-view {
+        /* Main Area */
+        #main {
             flex: 1;
             display: flex;
             flex-direction: column;
         }
 
+        /* Tabs */
+        #tabs {
+            height: 36px;
+            background: var(--editor-bg);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        #tabs::-webkit-scrollbar { display: none; }
+        
+        .tab {
+            min-width: 120px;
+            max-width: 240px;
+            padding: 0 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--tab-inactive);
+            color: var(--text-dim);
+            border-right: 1px solid var(--border);
+            cursor: pointer;
+            font-size: 12.5px;
+            transition: all 0.13s;
+            white-space: nowrap;
+        }
+        .tab.active {
+            background: var(--tab-active);
+            color: #ffffff;
+            border-bottom: 2px solid var(--accent);
+        }
+        .tab .close { opacity: 0.4; font-size: 11px; }
+        .tab:hover .close { opacity: 1; }
+
+        /* Top Bar */
         #topbar {
-            height: 40px;
-            background: var(--sidebar-bg);
+            height: 32px;
+            background: var(--sidebar);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            font-size: 12px;
+            color: var(--text-dim);
+            gap: 16px;
+        }
+        #breadcrumb { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* Editor */
+        #editor-container { flex: 1; position: relative; }
+
+        /* Status Bar */
+        #status-bar {
+            height: 24px;
+            background: var(--status);
+            border-top: 1px solid var(--border);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 0 15px;
-            border-bottom: 1px solid var(--border-color);
+            padding: 0 12px;
+            font-size: 11.5px;
+            color: #8b949e;
         }
+        .status-left, .status-right { display: flex; gap: 16px; }
 
-        .breadcrumb { font-size: 12px; color: #888; }
-        .breadcrumb span { color: #eee; font-weight: 500; }
+        /* UI Elements */
+        #save-btn {
+            transition: transform 0.1s, opacity 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        #save-btn:active { transform: scale(0.95); }
 
-        .actions { display: flex; gap: 8px; }
-        
-        button {
-            background: var(--accent);
+        /* Toast */
+        #toast-container {
+            position: fixed;
+            bottom: 40px;
+            right: 20px;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .toast {
+            background: var(--success);
             color: white;
-            border: none;
-            padding: 5px 12px;
-            border-radius: 2px;
-            cursor: pointer;
-            font-size: 12px;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-size: 13px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
             display: flex;
             align-items: center;
-            gap: 5px;
+            gap: 10px;
+            animation: slideIn 0.3s ease-out forwards;
         }
+        .toast.error { background: var(--danger); }
 
-        button:hover { background: #118ad4; }
-        button:disabled { background: #444; cursor: not-allowed; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes fadeOut { to { opacity: 0; transform: translateY(-10px); } }
 
-        #editor-container {
-            flex: 1;
-            position: relative;
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(4px);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
         }
+        .modal-content {
+            background: #161618;
+            border-radius: 8px;
+            border: 1px solid #30363d;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+            overflow: hidden;
+        }
+        .modal-header {
+            padding: 14px 18px;
+            background: #0d1117;
+            border-bottom: 1px solid #30363d;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .close-btn { cursor: pointer; font-size: 22px; opacity: 0.7; }
 
-        /* Scrollbar Customization */
-        ::-webkit-scrollbar { width: 8px; }
-        ::-webkit-scrollbar-thumb { background: #444; }
-        ::-webkit-scrollbar-thumb:hover { background: #555; }
+        .ripple {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            transform: scale(0);
+            animation: ripple-animation 0.6s linear;
+            pointer-events: none;
+        }
+        @keyframes ripple-animation { to { transform: scale(4); opacity: 0; } }
+
+        .text-success { color: #3fb950; }
+        .text-danger { color: #f85149; }
     </style>
 </head>
 <body>
 
+    <div id="activity-bar">
+        <div class="activity-icon active" title="Explorer"><i class="fa-solid fa-folder"></i></div>
+        <div class="activity-icon" title="Containers"><i class="fa-solid fa-cube"></i></div>
+        <div class="activity-icon" title="Search"><i class="fa-solid fa-magnifying-glass"></i></div>
+        <div style="flex:1"></div>
+        <div class="activity-icon" title="Settings"><i class="fa-solid fa-gear"></i></div>
+    </div>
+
     <div id="sidebar">
-        <div class="section-header">Containers <i class="fas fa-box-open"></i></div>
+        <div class="section-header">
+            <span>CONTAINERS</span>
+            <div style="display: flex; gap: 10px;">
+                <i class="fa-solid fa-arrow-rotate-right" onclick="restartSelectedContainer()" style="cursor:pointer; opacity:0.7" title="Restart Selected"></i>
+                <i class="fa-solid fa-plus" style="cursor:pointer; opacity:0.7"></i>
+            </div>
+        </div>
         <div id="container-list">
             {% for c in containers %}
             <div class="item" onclick="selectContainer(this, '{{c}}')">
-                <i class="fas fa-cube icon-file"></i> {{c}}
+                <i class="fa-solid fa-cube icon-file"></i> {{c}}
             </div>
             {% endfor %}
         </div>
 
-        <div class="section-header">Explorer <i class="fas fa-copy"></i></div>
+        <div class="section-header">
+            <span>EXPLORER</span>
+            <div style="display: flex; gap: 10px;">
+                <i class="fa-solid fa-file-circle-plus" onclick="createNewFile()" style="cursor:pointer; opacity:0.7" title="New File"></i>
+                <i class="fa-solid fa-rotate" onclick="refreshTree()" style="cursor:pointer; opacity:0.7" title="Refresh"></i>
+            </div>
+        </div>
         <div id="file-tree">
-            <div style="padding: 20px; color: #666; font-size: 12px;">Select a container to view files...</div>
+            <div style="padding:24px 16px; color:#444; font-size:13px; text-align:center;">
+                เลือก Container เพื่อดูไฟล์...
+            </div>
         </div>
     </div>
 
-    <div id="main-view">
+    <div id="main">
+        <div id="tabs"></div>
         <div id="topbar">
-            <div class="breadcrumb">Path: <span id="current-path">None</span></div>
-            <div class="actions">
-                <button id="save-btn" onclick="saveFile()" disabled>
-                    <i class="fas fa-save"></i> Save
+            <div id="breadcrumb">Path: <span id="current-path">—</span></div>
+            <button onclick="saveFile(event)" id="save-btn" disabled style="background:var(--success); color:white; border:none; padding:4px 14px; border-radius:4px; cursor:pointer; font-size:12px;">
+                <i class="fa-solid fa-floppy-disk"></i> Save
+            </button>
+        </div>
+
+        <div id="editor-container"></div>
+
+        <div id="status-bar">
+            <div class="status-left">
+                <div class="status-item" onclick="toggleModal(true)"><i class="fa-solid fa-images"></i> Online Images</div>
+                <div class="status-item" id="lang-label">Plain Text</div>
+            </div>
+            <div class="status-right">
+                <div class="status-item text-success"><i class="fa-solid fa-circle" style="font-size:8px"></i> Up: {{ stats.up }}</div>
+                <div class="status-item text-danger"><i class="fa-solid fa-circle" style="font-size:8px"></i> Down: {{ stats.down }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="imageModal" class="modal">
+        <div class="modal-content" style="width: 480px;">
+            <div class="modal-header">
+                <span>Docker Images</span>
+                <span class="close-btn" onclick="toggleModal(false)">×</span>
+            </div>
+            <div style="padding:12px; max-height:400px; overflow-y:auto;">
+                {% for img in online_images %}
+                <div class="item"><i class="fa-solid fa-clone icon-file"></i> {{ img }}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div id="restartModal" class="modal">
+        <div class="modal-content" style="max-width: 400px; text-align: center; padding: 24px;">
+            <div style="font-size: 42px; color: #e2c08d; margin-bottom: 16px;"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <h3 style="margin: 0 0 8px 0;">ยืนยันการ Restart</h3>
+            <p style="color: var(--text-dim); font-size: 13.5px; margin-bottom: 24px;">
+                คุณต้องการรีสตาร์ทคอนเทนเนอร์:<br>
+                <strong id="target-container-name" style="color: var(--accent); font-size: 16px;">-</strong>
+            </p>
+            <div style="display: flex; gap: 12px; justify-content: center;">
+                <button onclick="toggleRestartModal(false)" style="background: #30363d; color: white; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer;">ยกเลิก</button>
+                <button id="confirm-restart-btn" onclick="executeRestart()" style="background: var(--danger); color: white; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: 600;">
+                    ยืนยันรีสตาร์ท
                 </button>
             </div>
         </div>
-        <div id="editor-container"></div>
     </div>
 
-    <script>
-        let selectedContainer = "";
-        let currentFilePath = "";
-        let monacoEditor = null;
+    <div id="toast-container"></div>
 
-        // Initialize Monaco
-        require.config({ paths: { 'vs': 'https://cdn.jsdelivr.net/npm/monaco-editor/min/vs' }});
-        require(['vs/editor/editor.main'], function () {
-            monacoEditor = monaco.editor.create(document.getElementById('editor-container'), {
-                value: "",
-                language: "javascript",
-                theme: "vs-dark",
-                automaticLayout: true,
+    <script>
+        require.config({ paths: { 'vs': 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/vs' }});
+
+        let editor, modelCache = new Map();
+        let selectedContainer = "";
+        let activeTabPath = null;
+
+        require(['vs/editor/editor.main'], () => {
+            editor = monaco.editor.create(document.getElementById('editor-container'), {
+                value: '// เริ่มต้นการพัฒนา...',
+                language: 'plaintext',
+                theme: 'vs-dark',
+                fontFamily: 'JetBrains Mono, monospace',
                 fontSize: 14,
-                fontFamily: "'Fira Code', 'Consolas', monospace",
+                automaticLayout: true,
                 minimap: { enabled: true },
                 padding: { top: 10 }
             });
         });
 
-        async function selectContainer(el, name) {
-            // UI Toggle
-            document.querySelectorAll('#container-list .item').forEach(i => i.classList.remove('active'));
-            el.classList.add('active');
-            
-            selectedContainer = name;
-            document.getElementById("file-tree").innerHTML = '<div class="item">Loading...</div>';
-            await loadTree("/", document.getElementById("file-tree"), 0);
+        // Toast & Ripple
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type === 'error' ? 'error' : ''}`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-check-circle'}"></i> ${message}`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.animation = 'fadeOut 0.5s forwards';
+                setTimeout(() => toast.remove(), 500);
+            }, 3000);
         }
 
-        async function loadTree(path, targetElement, level) {
+        function createRipple(event) {
+            const button = event.currentTarget;
+            const circle = document.createElement("span");
+            const diameter = Math.max(button.clientWidth, button.clientHeight);
+            circle.style.width = circle.style.height = `${diameter}px`;
+            circle.style.left = `${event.clientX - button.getBoundingClientRect().left - diameter/2}px`;
+            circle.style.top = `${event.clientY - button.getBoundingClientRect().top - diameter/2}px`;
+            circle.classList.add("ripple");
+            button.appendChild(circle);
+            setTimeout(() => circle.remove(), 600);
+        }
+
+        // Sidebar & File Management
+        async function selectContainer(el, name) {
+            document.querySelectorAll('#container-list .item').forEach(i => i.classList.remove('active'));
+            el.classList.add('active');
+            selectedContainer = name;
+            refreshTree();
+        }
+
+        async function refreshTree() {
+            if (!selectedContainer) return;
+            const tree = document.getElementById('file-tree');
+            tree.innerHTML = '<div style="padding:10px; opacity:0.5; text-align:center;">กำลังโหลด...</div>';
+            await loadTree("/", tree, 0);
+        }
+
+        async function loadTree(path, parentEl, level) {
             try {
-                const response = await fetch(`/tree?c=${selectedContainer}&p=${path}`);
-                const data = await response.json();
-                
-                // Clear initial loading or previous content if it's the root
-                if(level === 0) targetElement.innerHTML = "";
+                const res = await fetch(`/tree?c=${selectedContainer}&p=${path}`);
+                const data = await res.json();
+                if (level === 0) parentEl.innerHTML = '';
 
                 data.forEach(item => {
-                    const row = document.createElement("div");
-                    row.className = "item";
-                    row.style.paddingLeft = `${(level * 15) + 15}px`;
+                    let row = document.createElement('div');
+                    row.className = 'item';
+                    row.style.paddingLeft = (level * 12 + 28) + 'px';
+                    let icon = item.type === 'dir' ? 'fa-folder icon-folder' : 'fa-file-code icon-file';
+                    row.innerHTML = `<i class="fa-solid ${icon}"></i> ${item.name}`;
                     
-                    const icon = item.type === "dir" ? "fa-folder icon-dir" : "fa-file-code icon-file";
-                    row.innerHTML = `<i class="fas ${icon}"></i> ${item.name}`;
-
-                    row.onclick = async (e) => {
+                    row.onclick = async e => {
                         e.stopPropagation();
-                        // Highlight selected file
-                        document.querySelectorAll('#file-tree .item').forEach(i => i.classList.remove('active'));
-                        row.classList.add('active');
-
-                        if (item.type === "dir") {
-                            // Simple toggle logic: if next element exists and is a sub-level, remove it (close)
-                            const next = row.nextElementSibling;
-                            if (next && next.dataset.level > level) {
-                                while (row.nextElementSibling && row.nextElementSibling.dataset.level > level) {
+                        if (item.type === 'dir') {
+                            let next = row.nextElementSibling;
+                            if (next && next.dataset.parent === item.path) {
+                                while (row.nextElementSibling && row.nextElementSibling.dataset.depth > level) {
                                     row.nextElementSibling.remove();
                                 }
                             } else {
@@ -222,77 +453,154 @@
                             openFile(item.path);
                         }
                     };
-                    row.dataset.level = level;
-                    
-                    // Insert after the clicked directory or append to end
-                    if(level === 0) targetElement.appendChild(row);
-                    else targetElement.after(row); 
+                    row.dataset.depth = level;
+                    row.dataset.parent = path;
+                    if (level === 0) parentEl.appendChild(row); else parentEl.after(row);
                 });
-            } catch (err) {
-                console.error("Failed to load tree:", err);
-            }
+            } catch (e) { showToast("โหลดไฟล์ล้มเหลว", "error"); }
         }
 
         async function openFile(path) {
-            currentFilePath = path;
-            document.getElementById("current-path").innerText = path;
-            document.getElementById("save-btn").disabled = false;
-
             try {
-                const response = await fetch(`/read?c=${selectedContainer}&p=${path}`);
-                const content = await response.text();
-                
-                // Set language based on extension
-                const ext = path.split('.').pop();
-                let lang = "javascript";
-                if(ext === "py") lang = "python";
-                else if(ext === "html") lang = "html";
-                else if(ext === "css") lang = "css";
-                else if(ext === "json") lang = "json";
+                const res = await fetch(`/read?c=${selectedContainer}&p=${path}`);
+                if (!res.ok) throw new Error();
+                const content = await res.text();
+                const ext = path.split('.').pop().toLowerCase();
+                const lang = { js:'javascript', py:'python', html:'html', css:'css', json:'json' }[ext] || 'plaintext';
 
-                monaco.editor.setModelLanguage(monacoEditor.getModel(), lang);
-                monacoEditor.setValue(content);
-            } catch (err) {
-                alert("Error reading file: " + err);
-            }
+                openInTab(path, content, lang);
+                document.getElementById('save-btn').disabled = false;
+                showToast(`เปิดไฟล์ ${path.split('/').pop()}`);
+            } catch (err) { showToast("เปิดไฟล์ไม่ได้", "error"); }
         }
 
-        async function saveFile() {
-            if (!currentFilePath) return;
+        function openInTab(path, content, lang) {
+            if (!modelCache.has(path)) {
+                modelCache.set(path, monaco.editor.createModel(content, lang));
+            }
+            editor.setModel(modelCache.get(path));
+            activeTabPath = path;
+            document.getElementById('current-path').innerText = path;
+            document.getElementById('lang-label').innerText = lang;
 
-            const btn = document.getElementById("save-btn");
-            const originalText = btn.innerHTML;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            let tabsDiv = document.getElementById('tabs');
+            if (!Array.from(tabsDiv.children).some(t => t.dataset.path === path)) {
+                let tab = document.createElement('div');
+                tab.className = 'tab active';
+                tab.dataset.path = path;
+                tab.innerHTML = `<span>${path.split('/').pop()}</span><i class="fa-solid fa-xmark close" onclick="closeTab(event, '${path}')"></i>`;
+                tab.onclick = () => { setActiveTab(tab); };
+                tabsDiv.appendChild(tab);
+            }
+            updateTabsUI();
+        }
+
+        function setActiveTab(tabEl) {
+            activeTabPath = tabEl.dataset.path;
+            editor.setModel(modelCache.get(activeTabPath));
+            document.getElementById('current-path').innerText = activeTabPath;
+            updateTabsUI();
+        }
+
+        function updateTabsUI() {
+            document.querySelectorAll('.tab').forEach(t => {
+                t.classList.toggle('active', t.dataset.path === activeTabPath);
+            });
+        }
+
+        function closeTab(e, path) {
+            e.stopPropagation();
+            const tabs = document.getElementById('tabs');
+            const tab = Array.from(tabs.children).find(t => t.dataset.path === path);
+            if (activeTabPath === path) {
+                const next = tab.nextElementSibling || tab.previousElementSibling;
+                if (next) setActiveTab(next); else {
+                    editor.setValue('// เลือกไฟล์เพื่อเริ่มแก้ไข...');
+                    activeTabPath = null;
+                    document.getElementById('save-btn').disabled = true;
+                }
+            }
+            tab.remove();
+        }
+
+        async function saveFile(event) {
+            if (!activeTabPath || !selectedContainer) return;
+            if (event) createRipple(event);
+
+            const btn = document.getElementById('save-btn');
             btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
 
             try {
-                const response = await fetch("/save", {
+                const res = await fetch("/save", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         container: selectedContainer,
-                        path: currentFilePath,
-                        content: monacoEditor.getValue()
+                        path: activeTabPath,
+                        content: editor.getValue()
                     })
                 });
-
-                if (response.ok) {
-                    console.log("Saved successfully");
-                }
-            } catch (err) {
-                alert("Save failed!");
-            } finally {
-                btn.innerHTML = originalText;
+                if (res.ok) showToast("บันทึกไฟล์สำเร็จ!");
+                else throw new Error();
+            } catch (err) { showToast("เซฟล้มเหลว!", "error"); }
+            finally {
                 btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save';
             }
         }
 
-        // Keyboard Shortcuts
-        document.addEventListener("keydown", e => {
-            if ((e.ctrlKey || e.metaKey) && e.key === "s") {
-                e.preventDefault();
-                saveFile();
-            }
+        async function createNewFile() {
+            if (!selectedContainer) return showToast("เลือก Container ก่อน", "error");
+            const name = prompt("ชื่อไฟล์ (เช่น index.php):");
+            if (!name) return;
+            const dir = activeTabPath ? activeTabPath.substring(0, activeTabPath.lastIndexOf('/')) : "/";
+            const fullPath = (dir.endsWith('/') ? dir : dir + '/') + name;
+
+            try {
+                await fetch("/new_file", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ container: selectedContainer, path: fullPath })
+                });
+                showToast("สร้างไฟล์สำเร็จ");
+                refreshTree();
+            } catch (e) { showToast("สร้างไม่สำเร็จ", "error"); }
+        }
+
+        // Restart Logic
+        function toggleRestartModal(show) {
+            if (show && !selectedContainer) return showToast("กรุณาเลือก Container ก่อน", "error");
+            document.getElementById('target-container-name').innerText = selectedContainer;
+            document.getElementById('restartModal').style.display = show ? 'flex' : 'none';
+        }
+
+        function restartSelectedContainer() { toggleRestartModal(true); }
+
+        async function executeRestart() {
+            const btn = document.getElementById('confirm-restart-btn');
+            btn.disabled = true; btn.innerText = "กำลังรีสตาร์ท...";
+            try {
+                const res = await fetch("/restart", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ container: selectedContainer })
+                });
+                if (res.ok) showToast(`รีสตาร์ท ${selectedContainer} สำเร็จ!`);
+                toggleRestartModal(false);
+            } catch (e) { showToast("รีสตาร์ทไม่สำเร็จ", "error"); }
+            finally { btn.disabled = false; btn.innerText = "ยืนยันรีสตาร์ท"; }
+        }
+
+        function toggleModal(show) { document.getElementById('imageModal').style.display = show ? 'flex' : 'none'; }
+
+        window.onclick = e => {
+            if (e.target.id === 'imageModal') toggleModal(false);
+            if (e.target.id === 'restartModal') toggleRestartModal(false);
+        };
+
+        document.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveFile(); }
         });
     </script>
 </body>

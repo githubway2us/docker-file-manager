@@ -1,45 +1,72 @@
 <!DOCTYPE html>
 <html>
-
 <head>
-
 <style>
+    body { background:#111; color:white; font-family:sans-serif; margin: 20px; }
+    
+    /* Stats Layout */
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px; }
+    .stat-card { padding: 15px; border-radius: 8px; text-align: center; border: 1px solid #444; }
+    .stat-card h3 { margin: 5px 0; font-size: 24px; }
+    .stat-up { border-top: 4px solid #28a745; }
+    .stat-down { border-top: 4px solid #dc3545; }
+    .stat-restart { border-top: 4px solid #ffc107; }
 
-body{
-background:#111;
-color:white;
-font-family:sans-serif;
-}
+    /* Button & Modal */
+    .btn-images { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; margin-bottom: 20px; }
+    .modal { display: none; position: fixed; z-index: 1; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); }
+    .modal-content { background: #222; margin: 10% auto; padding: 20px; border: 1px solid #888; width: 50%; border-radius: 10px; }
+    .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
 
-.container{
-padding:20px;
-border:1px solid #444;
-margin:10px;
-cursor:pointer;
-}
-
-.container:hover{
-background:#222;
-}
-
+    /* Container List */
+    .container { padding:15px; border:1px solid #444; margin:10px 0; border-radius: 5px; cursor:pointer; transition: 0.3s; }
+    .container:hover { background:#333; border-color: #007bff; }
 </style>
-
 </head>
-
 <body>
 
-<h2>Running Containers</h2>
+    <h2>Docker Dashboard</h2>
 
-{% for c in containers %}
+    <div class="stats-grid">
+        <div class="stat-card"><span>Total</span><h3>{{ stats.total }}</h3></div>
+        <div class="stat-card stat-up"><span>Up</span><h3 style="color:#28a745">{{ stats.up }}</h3></div>
+        <div class="stat-card stat-down"><span>Down</span><h3 style="color:#dc3545">{{ stats.down }}</h3></div>
+        <div class="stat-card stat-restart"><span>Restarting</span><h3 style="color:#ffc107">{{ stats.restarting }}</h3></div>
+    </div>
 
-<div class="container"
-onclick="window.location='/files/{{c}}'">
+    <button class="btn-images" onclick="toggleModal(true)">View Online Images</button>
 
-📦 {{c}}
+    <div id="imageModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="toggleModal(false)">&times;</span>
+            <h3>Online Images</h3>
+            <ul>
+                {% for img in online_images %}
+                <li>{{ img }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
 
-</div>
+    <hr style="border: 0.5px solid #333;">
 
-{% endfor %}
+    <h3>Running Containers</h3>
+    {% for c in containers %}
+    <div class="container" onclick="window.location='/files/{{c}}'">
+        📦 <b>{{c}}</b>
+    </div>
+    {% endfor %}
+
+    <script>
+        function toggleModal(show) {
+            document.getElementById('imageModal').style.display = show ? 'block' : 'none';
+        }
+        // ปิด Modal เมื่อคลิกข้างนอก
+        window.onclick = function(event) {
+            let modal = document.getElementById('imageModal');
+            if (event.target == modal) modal.style.display = "none";
+        }
+    </script>
 
 </body>
 </html>
